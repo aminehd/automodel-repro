@@ -37,6 +37,11 @@ nproc = 1
 gpu = "A100-80GB"
 
 [[case]]
+name = "gemma4_2b_sdpa_h100"
+nproc = 1
+gpu = "H100"
+
+[[case]]
 name = "gemma4_2b_sdpa_dp2"
 nproc = 2
 
