@@ -1,0 +1,61 @@
+# NVIDIA-NeMo/Automodel #2208 — "Gemma4 NaN with SDPA"  (see also #1883)
+# https://github.com/NVIDIA-NeMo/Automodel/issues/2208
+#
+# Flip only attn (eager->sdpa) and lbs (->2) from the shipped config — the issue's
+# stated trigger — across single- and multi-GPU. `expect = "clean"` records the
+# honest current state (does NOT reproduce on transformers 5.12.1 / torch 2.10);
+# set a case's expect to "nan" the moment you find an env that fires it.
+#
+#   repro run configs/gemma4_sdpa_nan.toml
+#   repro run configs/gemma4_sdpa_nan.toml --only gemma4_2b_sdpa_dp4
+
+[defaults]
+repo = "Automodel"
+recipe = "nemo_automodel/recipes/vlm/finetune.py"
+config = "examples/vlm_finetune/gemma4/gemma4_2b.yaml"
+attn = "sdpa"
+local_batch_size = 2          # the lbs >= 2 trigger
+steps = 60
+tp = 1                        # 2b is fsdp2/tp=1; multi-GPU here is data-parallel
+target = "modal"
+gpu = "A100-80GB:2"
+detect = ["nan", "crash", "oom"]
+expect = "clean"
+
+[image]
+repo_url = "https://github.com/NVIDIA-NeMo/Automodel.git"
+# ref = "aminehd/fix/gemma4-sdpa"      # point at a fork branch to test a fix
+torch = "torch==2.10.0"
+pip = ["torchvision==0.25.0", "datasets", "pillow", "accelerate",
+       "safetensors", "sentencepiece", "omegaconf", "qwen-vl-utils"]
+secret = "huggingface"
+hf_volume = "hf-cache"
+
+[[case]]
+name = "gemma4_2b_sdpa_1gpu"
+nproc = 1
+gpu = "A100-80GB"
+
+[[case]]
+name = "gemma4_2b_sdpa_dp2"
+nproc = 2
+
+[[case]]
+name = "gemma4_2b_sdpa_dp4"
+nproc = 4
+gpu = "A100-80GB:4"
+
+# activation checkpointing — the issue ties AC to the 4b repro
+[[case]]
+name = "gemma4_2b_sdpa_dp2_ac"
+nproc = 2
+overrides = { "distributed.activation_checkpointing" = true }
+
+# the shipped-WAR control: eager should stay clean AND converge like sdpa.
+# `parity` compares this run's final loss against the sdpa run it mirrors.
+[[case]]
+name = "gemma4_2b_eager_dp2"
+nproc = 2
+attn = "eager"
+detect = ["nan", "crash", "parity"]
+compare_to = "gemma4_2b_sdpa_dp2"

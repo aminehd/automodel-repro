@@ -1,0 +1,31 @@
+[project]
+name = "automodel-repro"
+version = "0.1.0"
+description = "Config-driven reproduction of upstream training bugs (NaN, crash, OOM, regression) on local or Modal GPUs."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["reproduction", "pytorch", "training", "nan", "modal", "nemo", "automodel", "llm"]
+dependencies = [
+    "tomli; python_version < '3.11'",
+    # `modal` is only needed for the modal target — install separately:
+    #   pip install modal
+]
+
+[project.urls]
+Homepage = "https://github.com/aminehd/automodel-repro"
+Issues = "https://github.com/aminehd/automodel-repro/issues"
+
+[project.scripts]
+repro = "repro.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/repro"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
