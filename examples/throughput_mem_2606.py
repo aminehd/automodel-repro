@@ -74,7 +74,8 @@ def compare(steps: int = 22, only: str = ""):
         peak_mem = max(r[1] for r in rows)
         med_tps = statistics.median(tps)
         print(f"   steps {rows[0][0]}-{rows[-1][0]} | peak mem {peak_mem:.2f} GiB | median tps {med_tps:.1f}", flush=True)
-        return {"label": label, "peak_mem": peak_mem, "median_tps": med_tps, "n": len(rows), "oom": oom}
+        return {"label": label, "peak_mem": peak_mem, "median_tps": med_tps, "n": len(rows),
+                "oom": oom, "rows": rows}
 
     fix = run("SDPA + fp32 fix", "sdpa", True) if only in ("", "fix") else {"label": "SDPA + fp32 fix", "peak_mem": None, "oom": False}
     eager = run("eager", "eager", False) if only in ("", "eager") else {"label": "eager", "peak_mem": None, "oom": False}
@@ -91,4 +92,15 @@ def compare(steps: int = 22, only: str = ""):
 
 @app.local_entrypoint()
 def main(steps: int = 22, only: str = ""):
-    print(compare.remote(steps=steps, only=only))
+    import os
+    res = compare.remote(steps=steps, only=only)
+    os.makedirs("out", exist_ok=True)
+    for key in ("fix", "eager"):
+        rows = res.get(key, {}).get("rows")
+        if rows:
+            path = f"out/perstep_{key}.csv"
+            with open(path, "w") as f:
+                f.write("step,mem_gib,tps\n")
+                for s, m, t in rows:
+                    f.write(f"{s},{m},{t}\n")
+            print("wrote", path, f"({len(rows)} steps)")
